@@ -1,0 +1,30 @@
+{
+  "name": "ember",
+  "version": "1.0.0",
+  "description": "Connects Claude Code to the Ember desktop companion (bubble, chat panel, replies and /commands). Derived from the Glaude plugin by Vaseem Cholakkan (MIT).",
+  "author": {
+    "name": "Ember"
+  },
+  "license": "MIT",
+  "types": "./types/index.d.ts",
+  "keywords": [
+    "linux",
+    "notifications",
+    "companion",
+    "mod"
+  ],
+  "userConfig": {
+    "answerPermissions": {
+      "type": "boolean",
+      "title": "Answer permission prompts in Ember",
+      "description": "In manual mode, ask permission prompts in Ember and in the terminal at once (Allow/Deny in Ember, or 1, 2, 3 in the terminal); the first answer wins, and after 2 minutes Claude Code's own prompt appears. In auto mode Ember never holds a call.",
+      "default": false
+    },
+    "notifications": {
+      "type": "string",
+      "title": "Notifications",
+      "description": "ember, claude or off. ember: Ember's own notifications with Reply, Answer and Allow/Deny buttons (needs Ember in an Applications folder and its notification permission). claude: Claude Code's notification channel from /config, finished turns only, no buttons. off: none.",
+      "default": "ember"
+    }
+  }
+}

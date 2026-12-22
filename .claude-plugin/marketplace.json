@@ -1,0 +1,13 @@
+{
+  "name": "ember",
+  "owner": {
+    "name": "local"
+  },
+  "plugins": [
+    {
+      "name": "ember",
+      "source": "./mod",
+      "description": "Ember companion for Claude Code: bubble, chat panel, replies and /commands (Linux)."
+    }
+  ]
+}
