@@ -7,7 +7,7 @@
     {
       "name": "ember",
       "source": "./mod",
-      "description": "Ember companion for Claude Code: bubble, chat panel, replies and /commands (Linux)."
+      "description": "Ember companion for Claude Code: bubble, chat panel and replies (Linux)."
     }
   ]
 }

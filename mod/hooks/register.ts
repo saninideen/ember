@@ -181,10 +181,7 @@ async function pollReplies($: EngineInterface) {
     const res = await call($, 'GET', `/reply/next?session=${encodeURIComponent(session)}&cwd=${encodeURIComponent(cwd)}&pid=${pid}`)
     if (res?.status === 200) {
       const { text } = JSON.parse(res.text) as { text?: string }
-      // A reply that starts with "/" is a Claude Code command (/compact, /model, a skill…): send it as the user's
-      // own words, as if typed at the prompt. Without asUser, Claude Code frames it as "a message from the ember
-      // plugin" and it is not run as a command. Plain replies keep the upstream framing.
-      if (text) void $.prompt.submit(text.startsWith('/') ? { text, asUser: true } : { text })
+      if (text) void $.prompt.submit({ text })
     }
     if (res?.status === 200 || res?.status === 204) delay = 0
   } finally {

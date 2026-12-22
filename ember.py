@@ -28,7 +28,6 @@ except (ValueError, ImportError):
     GdkX11 = None
 from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk, Notify  # noqa: E402
 
-import ember_commands as commands  # noqa: E402
 import ember_markdown as md  # noqa: E402
 import ember_core as core  # noqa: E402
 
@@ -50,8 +49,6 @@ CSS = """
 @define-color accent_fg_color #ffffff;
 .user-bubble { background-image: linear-gradient(135deg, #e6916c, #c9603c); color: #fff; border-radius: 18px 18px 4px 18px;
   padding: 9px 14px; box-shadow: 0 3px 12px alpha(#c9603c, 0.35); }
-.user-cmd { font-family: monospace; background-image: none; background-color: alpha(#d97757, 0.14); color: #f0a487;
-  border: 1px solid alpha(#d97757, 0.45); box-shadow: none; }
 .claude-avatar { background-image: linear-gradient(135deg, #e6916c, #c9603c); color: #fff; border-radius: 99px;
   min-width: 24px; min-height: 24px; font-size: 12px; font-weight: 800; }
 .code-block { background: alpha(black, 0.26); border-left: 3px solid #d97757; border-radius: 4px 10px 10px 4px; padding: 8px 12px;
@@ -123,9 +120,6 @@ label link:hover { color: #f4a98b; }
 .working-row { background: alpha(#d97757, 0.10); border: 1px solid alpha(#d97757, 0.28); border-radius: 14px; padding: 8px 14px; }
 .working-row .spin { color: #e8896a; font-size: 18px; font-weight: 800; }
 button.ember-send { background-image: linear-gradient(135deg, #e6916c, #c9603c); color: #fff; box-shadow: 0 3px 10px alpha(#c9603c, 0.4); }
-.palette row { border-radius: 10px; padding: 4px 6px; }
-.palette row:selected { background: alpha(#d97757, 0.22); }
-.palette .cmd-name { font-family: monospace; font-weight: 700; color: #e8896a; }
 @keyframes ember-halo { 0% { box-shadow: 0 0 0 0 rgba(217,119,87,0.55); } 70% { box-shadow: 0 0 0 12px rgba(217,119,87,0); } 100% { box-shadow: 0 0 0 0 rgba(217,119,87,0); } }
 @keyframes ember-halo-urgent { 0% { box-shadow: 0 0 0 0 rgba(245,184,61,0.7); } 70% { box-shadow: 0 0 0 13px rgba(245,184,61,0); } 100% { box-shadow: 0 0 0 0 rgba(245,184,61,0); } }
 @keyframes ember-halo-done { 0% { box-shadow: 0 0 0 0 rgba(87,171,90,0.7); } 100% { box-shadow: 0 0 0 14px rgba(87,171,90,0); } }
@@ -815,7 +809,6 @@ class PanelView(Gtk.Box):
         self.card.append(self.card_actions)
         self.card.set_visible(False)
         self.entry = Composer()
-        self.entry.on_changed = self.update_palette
         self.history, self.hist_i, self.hist_draft = {}, None, ""  # sent messages per session, for the up arrow
         self.drafts, self.draft_sid = {}, None  # unsent text per session, kept when you switch
         keys = Gtk.EventControllerKey()
@@ -829,13 +822,6 @@ class PanelView(Gtk.Box):
         bar = Gtk.Box(spacing=8, margin_start=12, margin_end=12, margin_top=2, margin_bottom=12, valign=Gtk.Align.END)
         bar.append(self.entry)
         bar.append(self.send_btn)
-        # the command palette opens above the entry when the text starts with "/"
-        self.palette_list = Gtk.ListBox(selection_mode=Gtk.SelectionMode.SINGLE, can_focus=False, focusable=False)
-        self.palette_list.connect("row-activated", lambda _l, row: self.accept_command(row))
-        self.palette = Gtk.Popover(autohide=False, has_arrow=False, position=Gtk.PositionType.TOP, can_focus=False,
-                                   child=self.palette_list)
-        self.palette.add_css_class("palette")
-        self.palette.set_parent(self.entry)
         # "Claude is working": a row under the chat with a spinner, the last step and the elapsed time
         self.working = Gtk.Box(spacing=10, margin_start=12, margin_end=12)
         self.working.add_css_class("working-row")
@@ -872,62 +858,11 @@ class PanelView(Gtk.Box):
         else:
             self.toasts.add_toast(Adw.Toast(title="That session isn't listening. Restart it or run /reload-plugins."))
 
-    # -- command palette --
-    def update_palette(self, *_):
-        text = self.entry.get_text()
-        if not text.startswith("/") or " " in text or "\n" in text:  # past the command name: it is arguments now
-            self.palette.popdown()
-            return
-        s = self.app.store.selected()
-        found = commands.match(text[1:], commands.all_commands(s.cwd if s else ""))
-        self.palette_list.remove_all()
-        for name, description in found:
-            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, margin_start=4, margin_end=4)
-            title = Gtk.Label(label=name, xalign=0)
-            title.add_css_class("cmd-name")
-            sub = Gtk.Label(label=description, xalign=0, ellipsize=3, max_width_chars=46)
-            sub.add_css_class("dim-label")
-            sub.add_css_class("caption")
-            box.append(title)
-            box.append(sub)
-            row = Gtk.ListBoxRow(child=box, can_focus=False, focusable=False)
-            row.command = name
-            self.palette_list.append(row)
-        if not found:
-            self.palette.popdown()
-            return
-        self.palette_list.select_row(self.palette_list.get_row_at_index(0))
-        self.palette.popup()
-
-    def move_palette(self, step):
-        row = self.palette_list.get_selected_row()
-        index = (row.get_index() if row else -1) + step
-        target = self.palette_list.get_row_at_index(max(0, index))
-        if target:
-            self.palette_list.select_row(target)
-
-    def accept_command(self, row):
-        if row:
-            self.entry.set_text(row.command + " ")
-            self.entry.set_position(-1)
-            self.palette.popdown()
-            self.entry.grab_focus_without_selecting()
-
     def on_entry_key(self, _ctrl, keyval, _code, state):
         if keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter):
             if state & Gdk.ModifierType.SHIFT_MASK:
                 return False  # a new line
-            self.on_entry_activate()
-            return True
-        if self.palette.get_visible():
-            if keyval in (Gdk.KEY_Down, Gdk.KEY_Up):
-                self.move_palette(1 if keyval == Gdk.KEY_Down else -1)
-            elif keyval in (Gdk.KEY_Tab, Gdk.KEY_ISO_Left_Tab):
-                self.accept_command(self.palette_list.get_selected_row())
-            elif keyval == Gdk.KEY_Escape:  # closes the palette only, not the whole panel
-                self.palette.popdown()
-            else:
-                return False
+            self.send()
             return True
         if keyval == Gdk.KEY_Up and self.entry.on_first_line():
             return self.recall(-1)
@@ -949,15 +884,7 @@ class PanelView(Gtk.Box):
         else:
             self.entry.set_text(sent[self.hist_i])
         self.entry.set_position(-1)
-        self.palette.popdown()
         return True
-
-    def on_entry_activate(self, *_):
-        row = self.palette_list.get_selected_row() if self.palette.get_visible() else None
-        if row and self.entry.get_text().strip() != row.command:  # Enter completes a partial name first
-            self.accept_command(row)
-        else:
-            self.send()
 
     @property
     def sig(self):
@@ -1088,8 +1015,6 @@ class PanelView(Gtk.Box):
                 label = Gtk.Label(label=item["text"], wrap=True, wrap_mode=2, xalign=0, selectable=True,
                                   halign=Gtk.Align.END, max_width_chars=48)
                 label.add_css_class("user-bubble")
-                if item["text"].startswith("/"):
-                    label.add_css_class("user-cmd")
                 self.transcript.append(label)
             elif item["kind"] == "assistant":
                 row = Gtk.Box(spacing=8)
