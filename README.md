@@ -2,7 +2,9 @@
 
 A floating companion for [Claude Code](https://code.claude.com) on Linux. A small bubble sits on top of your
 windows and shows what your Claude Code sessions are doing. Click it and it grows into a chat panel where you
-can read, reply, answer questions, approve tool calls and run `/commands`, without going back to the terminal.
+can read, reply, answer questions and approve tool calls, without going back to the terminal.
+
+![Ember's chat panel with three sessions](docs/screenshots/panel.png)
 
 Python 3 + libadwaita (GTK4) + libnotify. No pip packages. Warm dark and light themes follow the system.
 
@@ -32,20 +34,24 @@ were already open. Sessions appear in the panel after their first prompt.
 - **Working indicator:** while a turn runs you see the last step Claude took and a live timer; finished turns say
   "Done · worked 3m 12s". (The plugin reports steps after they finish, so this is the last *completed* step.)
 - **Replying:** Enter sends, Shift+Enter adds a line, ↑/↓ recall earlier messages, and each session keeps its own
-  unsent draft. Type `/` for a palette of commands: Claude Code's built-ins, your `~/.claude/commands`, and the
-  skills and commands of your plugins (↑/↓ choose, Tab or Enter completes, Esc closes it).
+  unsent draft.
 - **Questions and permissions** show as cards in the panel and as notification buttons (Allow, Deny, options).
+
+![A question card with its buttons pinned below](docs/screenshots/question.png)
 - **History:** when Ember first sees a session it loads the recent conversation from Claude Code's own transcript
   (`~/.claude/projects/*/<session>.jsonl`), so sessions that were already running are not blank.
+
+The bubble's four states: idle, working, needs you, done.
+
+![The four bubble states](docs/screenshots/bubble.png)
+
+*The screenshots are rendered from the app itself with sample data.*
 
 ## Notes and limits
 
 - **Always on top.** GNOME gives ordinary Wayland apps no "keep on top", so Ember runs through XWayland (it sets
   `GDK_BACKEND=x11` itself when it can). The window is panel-sized and transparent, and mouse input is limited to
   the visible shape, so clicks elsewhere pass straight through.
-- **Slash commands** only run if the plugin submits them as your own words. The plugin in `mod/` does that with
-  one guarded line (`asUser: true` for replies that start with `/`); plain replies keep Claude Code's default
-  framing. Commands that open a picker (`/model`, `/config`) show it in the terminal.
 - "Open terminal" cannot focus a Wayland-native window, so it shows a notification naming the tty (with X11 and
   `wmctrl` it raises the window). There are no global hotkeys, and notifications cannot take typed replies.
 - Ember only talks to `127.0.0.1`, authenticated with a random token kept in `~/.ember` (mode 0600). If Ember is not
@@ -57,12 +63,11 @@ were already open. Sessions appear in the panel after their first prompt.
 |---|---|
 | `ember.py` | The GTK4 / libadwaita UI: bubble, panel, notifications |
 | `ember_core.py` | Localhost HTTP server and session store (no GUI imports) |
-| `ember_commands.py` | The command palette's catalog |
 | `ember_markdown.py` | Parser for Claude's replies (no GUI imports) |
 | `mod/` | The Claude Code plugin ("mod") that connects each session |
 | `install.sh` | App-menu entry and optional autostart |
 
-Tests: `python3 -m unittest test_core test_commands test_markdown`.
+Tests: `python3 -m unittest test_core test_markdown`.
 
 ## Credits
 
