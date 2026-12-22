@@ -6,8 +6,10 @@ reply box, question and permission cards). Desktop notifications carry Allow/Den
 answer buttons. The server and session store live in ember_core.py.
 """
 import ctypes
+import html
 import json
 import os
+import re
 import subprocess
 import time
 
@@ -26,7 +28,7 @@ try:
     from gi.repository import GdkX11
 except (ValueError, ImportError):
     GdkX11 = None
-from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk, Notify  # noqa: E402
+from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk, Notify, Pango  # noqa: E402
 
 import ember_markdown as md  # noqa: E402
 import ember_core as core  # noqa: E402
@@ -259,9 +261,11 @@ def x11_set_input_rect(window, x, y, w, h):
     xlib.XFlush(display)
 
 
-def pin_x11_window(window, x, y):
-    """Keeps a mapped X11 window above others on every workspace, out of the taskbar, at x,y.
-    GTK4 dropped set_keep_above, so this sends the EWMH hints straight to the window manager."""
+def pin_x11_window(window, x, y=None, keep_position=False):
+    """Keeps a mapped X11 window above others and on every workspace, out of the taskbar, and moves it to x,y.
+    GTK4 dropped set_keep_above and stick, so this sends the EWMH requests straight to the window manager.
+    Called again every couple of seconds (with keep_position) because the window manager can drop the flags:
+    the bubble was seen pinned to one workspace after a while, vanishing when you switched away."""
     surface = window.get_surface()
     if GdkX11 is None or not isinstance(surface, GdkX11.X11Surface):
         return
@@ -281,19 +285,23 @@ def pin_x11_window(window, x, y):
     try:
         def atom(name):
             return xlib.XInternAtom(display, name, 0)
-        xid = surface.get_xid()
-        for first, second in ((b"_NET_WM_STATE_ABOVE", b"_NET_WM_STATE_STICKY"),
-                              (b"_NET_WM_STATE_SKIP_TASKBAR", b"_NET_WM_STATE_SKIP_PAGER")):
+        xid, root = surface.get_xid(), xlib.XDefaultRootWindow(display)
+
+        def request(message, *data):  # a ClientMessage to the window manager, as an application ("source 1")
             ev = XEvent()
             ev.client.type, ev.client.window, ev.client.format = 33, xid, 32  # ClientMessage
-            ev.client.message_type = atom(b"_NET_WM_STATE")
-            ev.client.data[:] = [1, atom(first), atom(second), 1, 0]  # _NET_WM_STATE_ADD, from an app
-            xlib.XSendEvent(display, xlib.XDefaultRootWindow(display), 0, (1 << 20) | (1 << 19), ctypes.byref(ev))
-        xlib.XMoveWindow(display, xid, x, y)
+            ev.client.message_type = atom(message)
+            ev.client.data[:] = (list(data) + [0] * 5)[:5]
+            xlib.XSendEvent(display, root, 0, (1 << 20) | (1 << 19), ctypes.byref(ev))
+        request(b"_NET_WM_DESKTOP", 0xFFFFFFFF, 1)  # on all workspaces
+        for first, second in ((b"_NET_WM_STATE_ABOVE", b"_NET_WM_STATE_STICKY"),
+                              (b"_NET_WM_STATE_SKIP_TASKBAR", b"_NET_WM_STATE_SKIP_PAGER")):
+            request(b"_NET_WM_STATE", 1, atom(first), atom(second), 1)  # _NET_WM_STATE_ADD
+        if not keep_position and y is not None:
+            xlib.XMoveWindow(display, xid, x, y)
         xlib.XFlush(display)
     finally:
         xlib.XCloseDisplay(display)
-
 
 def fmt_duration(seconds):
     seconds = max(0, int(seconds))
@@ -322,7 +330,12 @@ def copy_button(text):
 
 def _label(markup, **kw):
     label = Gtk.Label(xalign=0, wrap=True, wrap_mode=2, selectable=True, use_markup=True, **kw)
-    label.set_markup(markup)
+    try:
+        Pango.parse_markup(markup, -1, "\0")  # GTK would silently show nothing for markup it cannot parse
+        label.set_markup(markup)
+    except GLib.Error:
+        label.set_use_markup(False)
+        label.set_text(html.unescape(re.sub(r"<[^>]+>", "", markup)))  # never a blank message: show it as plain text
     return label
 
 
@@ -507,7 +520,13 @@ class Widget(Gtk.Window):
         self.menu.set_has_arrow(False)
         self.connect("map", lambda *_: GLib.timeout_add(150, self.pin))
         GLib.timeout_add_seconds(4, self.ping)
+        GLib.timeout_add_seconds(2, self.keep_pinned)
         self.update()
+
+    def keep_pinned(self):
+        if self.get_mapped():
+            pin_x11_window(self, 0, keep_position=True)
+        return True
 
     def ping(self):
         """One halo pulse every 4 s while something needs you (an endless 60 fps halo burned CPU)."""
