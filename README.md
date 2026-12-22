@@ -69,12 +69,8 @@ The bubble's four states: idle, working, needs you, done.
 
 Tests: `python3 -m unittest test_core test_markdown`.
 
-## Credits
-
-Ember began as a Linux port of [Glaude](https://github.com/vaseemcholakkan123/Glaude) by Vaseem Cholakkan (MIT),
-a macOS companion for Claude Code. The plugin in `mod/` and the wire protocol between plugin and app are derived
-from it. Ember is an independent project and is not affiliated with or endorsed by Anthropic.
-
 ## License
 
-[MIT](LICENSE). Copyright for the derived parts remains with Vaseem Cholakkan.
+[MIT](LICENSE). The plugin in `mod/` and the plugin-to-app protocol are derived from
+[Glaude](https://github.com/vaseemcholakkan123/Glaude) by Vaseem Cholakkan (MIT); its notice is in `LICENSE`.
+Ember is independent and not affiliated with or endorsed by Anthropic.

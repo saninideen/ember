@@ -1,7 +1,7 @@
 {
   "name": "ember",
   "version": "1.0.0",
-  "description": "Connects Claude Code to the Ember desktop companion (bubble, chat panel and replies). Derived from the Glaude plugin by Vaseem Cholakkan (MIT).",
+  "description": "Connects Claude Code to the Ember desktop companion (bubble, chat panel and replies).",
   "author": {
     "name": "Ember"
   },

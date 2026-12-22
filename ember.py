@@ -1244,7 +1244,7 @@ class App(Adw.Application):
     def show_about(self, *_):
         Adw.AboutWindow(transient_for=self.widget, application_name="Ember", application_icon="chat-bubble-text",
                         developer_name="Ember", version="1.0.0",
-                        comments="A floating companion for Claude Code. Based on Glaude by Vaseem Cholakkan.",
+                        comments="A floating companion for Claude Code.",
                         license_type=Gtk.License.MIT_X11).present()
 
     # -- UI plumbing --
