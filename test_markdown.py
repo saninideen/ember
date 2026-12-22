@@ -31,6 +31,18 @@ class MarkdownTest(unittest.TestCase):
         self.assertEqual(md.parse_blocks("* item *x*")[0][1][0][2], "item *x*")
         self.assertEqual(md.inline("2 * 3 * 4"), "2 * 3 * 4")
 
+    def test_bold_around_a_url_stays_well_formed(self):
+        self.assertEqual(md.inline("**https://x.io/a**"), '<b><a href="https://x.io/a">https://x.io/a</a></b>')
+        self.assertEqual(md.inline("see **[docs](https://x.io)** now"), 'see <b><a href="https://x.io">docs</a></b> now')
+
+    def test_output_is_always_valid_markup(self):
+        from xml.dom import minidom
+        nasty = ["**https://a.io**", "*https://a.io*", "[x](https://a.io/?q=1&r=2)", "a < b > c & d", "`<b>` and **bold `code`**",
+                 "**unclosed", "*", "**", "***", "[bad](", "[a](https://x.io) [b](https://y.io)", "https://a.io/x*y*",
+                 "_x_ **a*b**", "**a**b**c**", "<script>alert(1)</script>", "&amp; &lt;", "``", "` `"]
+        for text in nasty:
+            minidom.parseString("<m>" + md.inline(text) + "</m>")  # raises if the markup is not well-formed
+
 
 if __name__ == "__main__":
     unittest.main()

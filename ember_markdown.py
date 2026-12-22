@@ -8,7 +8,7 @@ import re
 _LIST = re.compile(r"^(\s*)([-*+]|\d+[.)])\s+(.*)$")
 _HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
 _TABLE_SEP = re.compile(r"^\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?$")
-_LINK = re.compile(r'\[([^\]]+)\]\((https?://[^)\s"]+)\)|(https?://[^\s<>"\')\]]+)')
+_LINK = re.compile(r'\[([^\]]+)\]\((https?://[^)\s"]+)\)|(https?://[^\s<>"\')\]*]+)')  # `*` ends a URL: "**https://x.io**" is a bold link, not a URL ending in **
 
 
 def _cells(line):
